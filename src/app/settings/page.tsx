@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Database, Save } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { DbSetupNotice } from "@/components/DbSetupNotice";
+import { apiGetSettings, apiUpdateSettings, IS_STATIC_DEMO } from "@/lib/client-api";
 import type { GardenerProfile } from "@/lib/types";
 
 const COMMON_TIMEZONES = [
@@ -34,13 +35,12 @@ export default function SettingsPage() {
 
   const loadSettings = useCallback(async () => {
     try {
-      const res = await fetch("/api/settings", { cache: "no-store" });
-      const json = await res.json();
+      const res = await apiGetSettings();
       if (!res.ok) {
-        setDbError({ code: json.code, message: json.error });
+        setDbError({ code: res.code, message: res.error });
         return;
       }
-      const p = json.profile as GardenerProfile;
+      const p = res.data.profile;
       setProfile(p);
       setDisplayName(p.displayName);
       setDailyGoalMode(p.dailyGoalMode);
@@ -64,20 +64,15 @@ export default function SettingsPage() {
     setSaving(true);
     setSavedNotice(false);
     try {
-      const res = await fetch("/api/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          displayName: displayName.trim() || "Gardener",
-          dailyGoalMode,
-          dailyGoalCount,
-          weekStartsOn,
-          timezone,
-        }),
+      const res = await apiUpdateSettings({
+        displayName: displayName.trim() || "Gardener",
+        dailyGoalMode,
+        dailyGoalCount,
+        weekStartsOn,
+        timezone,
       });
       if (res.ok) {
-        const json = await res.json();
-        setProfile(json.profile as GardenerProfile);
+        setProfile(res.data.profile);
         setSavedNotice(true);
         setTimeout(() => setSavedNotice(false), 3000);
       }
@@ -225,7 +220,7 @@ export default function SettingsPage() {
               {savedNotice && (
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2f6f4e]">
                   <Check className="w-4 h-4" />
-                  Saved to PostgreSQL
+                  {IS_STATIC_DEMO ? "Saved in browser" : "Saved to PostgreSQL"}
                 </span>
               )}
             </div>
@@ -236,13 +231,25 @@ export default function SettingsPage() {
               <Database className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-[#1f3026]">PostgreSQL connected</h2>
+              <h2 className="text-sm font-semibold text-[#1f3026]">
+                {IS_STATIC_DEMO ? "Live GitHub Pages Preview" : "PostgreSQL connected"}
+              </h2>
               <p className="text-xs text-[#546859] mt-0.5 leading-relaxed">
-                Your habits, streaks, growth stages, XP, daily goals, and unlocked species are stored
-                persistently in PostgreSQL. Schema and seeds live in{" "}
-                <code className="font-mono text-[11px] bg-white px-1 py-0.5 rounded">db/schema.sql</code>{" "}
-                and{" "}
-                <code className="font-mono text-[11px] bg-white px-1 py-0.5 rounded">scripts/db-seed.mjs</code>.
+                {IS_STATIC_DEMO ? (
+                  <>
+                    This live preview persists your garden in browser{" "}
+                    <code className="font-mono text-[11px] bg-white px-1 py-0.5 rounded">localStorage</code>.
+                    Clone the repo and run <code className="font-mono text-[11px] bg-white px-1 py-0.5 rounded">npm run db:setup</code> for full PostgreSQL persistence.
+                  </>
+                ) : (
+                  <>
+                    Your habits, streaks, growth stages, XP, daily goals, and unlocked species are stored
+                    persistently in PostgreSQL. Schema and seeds live in{" "}
+                    <code className="font-mono text-[11px] bg-white px-1 py-0.5 rounded">db/schema.sql</code>{" "}
+                    and{" "}
+                    <code className="font-mono text-[11px] bg-white px-1 py-0.5 rounded">scripts/db-seed.mjs</code>.
+                  </>
+                )}
               </p>
             </div>
           </section>

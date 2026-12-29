@@ -8,6 +8,7 @@ import { DbSetupNotice } from "@/components/DbSetupNotice";
 import { GardenCanvas } from "@/components/GardenCanvas";
 import { HabitDetailDrawer } from "@/components/HabitDetailDrawer";
 import { HabitModal } from "@/components/HabitModal";
+import { apiDeleteHabit, apiGetDashboard, apiToggleHabit, apiUpdateHabit } from "@/lib/client-api";
 import type { DashboardPayload, HabitWithStats } from "@/lib/types";
 
 export default function GardenPage() {
@@ -31,15 +32,14 @@ export default function GardenPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const res = await fetch("/api/dashboard", { cache: "no-store" });
-      const json = await res.json();
+      const res = await apiGetDashboard();
       if (!res.ok) {
-        setDbError({ code: json.code, message: json.error });
+        setDbError({ code: res.code, message: res.error });
         setData(null);
         return;
       }
       setDbError(null);
-      setData(json as DashboardPayload);
+      setData(res.data);
     } catch {
       setDbError({ code: "DB_UNREACHABLE", message: "Could not load your garden." });
     } finally {
@@ -65,11 +65,7 @@ export default function GardenPage() {
   );
 
   const handleMove = async (habitId: string, plotIndex: number) => {
-    const res = await fetch(`/api/habits/${habitId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ plotIndex }),
-    });
+    const res = await apiUpdateHabit(habitId, { plotIndex });
     if (res.ok) {
       setSelectedMoveHabitId(null);
       pushToast({
@@ -83,15 +79,12 @@ export default function GardenPage() {
 
   const handleWater = async (habit: HabitWithStats) => {
     if (!data) return;
-    const res = await fetch(`/api/habits/${habit.id}/toggle`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        date: data.todayDate,
-        action: habit.targetPerDay > 1 ? "increment" : "toggle",
-      }),
-    });
-    if (res.ok) {
+    const res = await apiToggleHabit(
+      habit.id,
+      data.todayDate,
+      habit.targetPerDay > 1 ? "increment" : "toggle"
+    );
+    if (res) {
       setRecentlyWateredId(habit.id);
       setTimeout(() => setRecentlyWateredId(null), 900);
       await loadData();
@@ -100,7 +93,7 @@ export default function GardenPage() {
 
   const handleDelete = async (habit: HabitWithStats) => {
     if (!window.confirm(`Remove "${habit.title}" from your garden?`)) return;
-    await fetch(`/api/habits/${habit.id}`, { method: "DELETE" });
+    await apiDeleteHabit(habit.id);
     setInspectHabitId(null);
     await loadData();
   };

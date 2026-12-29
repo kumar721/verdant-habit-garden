@@ -22,7 +22,8 @@ import { HabitCard } from "@/components/HabitCard";
 import { HabitDetailDrawer } from "@/components/HabitDetailDrawer";
 import { HabitModal } from "@/components/HabitModal";
 import { addDays, formatReadableDate } from "@/lib/garden-logic";
-import type { DashboardPayload, HabitWithStats, ToggleHabitResponse } from "@/lib/types";
+import { apiDeleteHabit, apiGetDashboard, apiToggleHabit } from "@/lib/client-api";
+import type { DashboardPayload, HabitWithStats } from "@/lib/types";
 
 export default function TodayDashboardPage() {
   const [data, setData] = useState<DashboardPayload | null>(null);
@@ -49,18 +50,16 @@ export default function TodayDashboardPage() {
   const loadDashboard = useCallback(async (dateOverride?: string | null) => {
     try {
       const target = dateOverride ?? selectedDate;
-      const qs = target ? `?date=${encodeURIComponent(target)}` : "";
-      const res = await fetch(`/api/dashboard${qs}`, { cache: "no-store" });
-      const json = await res.json();
-      if (!res.ok) {
-        setDbError({ code: json.code, message: json.error });
+      const result = await apiGetDashboard(target);
+      if (!result.ok) {
+        setDbError({ code: result.code, message: result.error });
         setData(null);
         return;
       }
       setDbError(null);
-      setData(json as DashboardPayload);
+      setData(result.data);
       if (!selectedDate) {
-        setSelectedDate(json.selectedDate);
+        setSelectedDate(result.data.selectedDate);
       }
     } catch {
       setDbError({
@@ -96,13 +95,8 @@ export default function TodayDashboardPage() {
     if (!data) return;
     setBusyHabitId(habit.id);
     try {
-      const res = await fetch(`/api/habits/${habit.id}/toggle`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date: data.selectedDate, action }),
-      });
-      if (!res.ok) return;
-      const result = (await res.json()) as ToggleHabitResponse;
+      const result = await apiToggleHabit(habit.id, data.selectedDate, action);
+      if (!result) return;
 
       if (result.completed && action !== "decrement") {
         setRecentlyWateredId(habit.id);
@@ -156,7 +150,7 @@ export default function TodayDashboardPage() {
   const handleDeleteHabit = async (habit: HabitWithStats) => {
     const confirmed = window.confirm(`Remove "${habit.title}" from your garden?`);
     if (!confirmed) return;
-    await fetch(`/api/habits/${habit.id}`, { method: "DELETE" });
+    await apiDeleteHabit(habit.id);
     setInspectHabitId(null);
     await loadDashboard(data?.selectedDate);
   };

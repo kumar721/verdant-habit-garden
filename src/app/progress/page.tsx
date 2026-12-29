@@ -5,6 +5,7 @@ import { Award, Calendar, Flame, Sparkles, TrendingUp } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { DbSetupNotice } from "@/components/DbSetupNotice";
 import { PlantArtwork } from "@/components/PlantArtwork";
+import { apiGetProgress } from "@/lib/client-api";
 import type { ProgressPayload } from "@/lib/types";
 
 const INTENSITY_CLASSES = [
@@ -22,15 +23,14 @@ export default function ProgressPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const res = await fetch("/api/progress", { cache: "no-store" });
-      const json = await res.json();
+      const res = await apiGetProgress();
       if (!res.ok) {
-        setDbError({ code: json.code, message: json.error });
+        setDbError({ code: res.code, message: res.error });
         setData(null);
         return;
       }
       setDbError(null);
-      setData(json as ProgressPayload);
+      setData(res.data);
     } catch {
       setDbError({ code: "DB_UNREACHABLE", message: "Could not load progress analytics." });
     } finally {

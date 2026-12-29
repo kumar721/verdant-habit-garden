@@ -12,6 +12,7 @@ import {
 } from "@/lib/plants-catalog";
 import type { HabitWithStats, PlantSpecies } from "@/lib/types";
 import { PlantArtwork } from "./PlantArtwork";
+import { apiCreateHabit, apiUpdateHabit } from "@/lib/client-api";
 
 interface HabitModalProps {
   open: boolean;
@@ -114,25 +115,21 @@ export function HabitModal({
     setError(null);
 
     try {
-      const url = editingHabit ? `/api/habits/${editingHabit.id}` : "/api/habits";
-      const method = editingHabit ? "PATCH" : "POST";
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: title.trim(),
-          description: description.trim(),
-          category,
-          speciesId,
-          plotIndex,
-          frequencyType,
-          frequencyDays,
-          targetPerDay,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Could not save habit.");
+      const payload = {
+        title: title.trim(),
+        description: description.trim(),
+        category,
+        speciesId,
+        plotIndex,
+        frequencyType,
+        frequencyDays,
+        targetPerDay,
+      };
+      const result = editingHabit
+        ? await apiUpdateHabit(editingHabit.id, payload)
+        : await apiCreateHabit(payload);
+      if (!result.ok) {
+        setError(result.error || "Could not save habit.");
         return;
       }
       onSaved();

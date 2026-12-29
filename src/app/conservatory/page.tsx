@@ -7,6 +7,7 @@ import { DbSetupNotice } from "@/components/DbSetupNotice";
 import { HabitModal } from "@/components/HabitModal";
 import { PlantArtwork } from "@/components/PlantArtwork";
 import { GROWTH_STAGES } from "@/lib/garden-logic";
+import { apiGetDashboard } from "@/lib/client-api";
 import { RARITY_META, type PlantRarity } from "@/lib/plants-catalog";
 import type { DashboardPayload, PlantSpecies } from "@/lib/types";
 
@@ -29,15 +30,14 @@ export default function ConservatoryPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const res = await fetch("/api/dashboard", { cache: "no-store" });
-      const json = await res.json();
+      const res = await apiGetDashboard();
       if (!res.ok) {
-        setDbError({ code: json.code, message: json.error });
+        setDbError({ code: res.code, message: res.error });
         setData(null);
         return;
       }
       setDbError(null);
-      setData(json as DashboardPayload);
+      setData(res.data);
     } catch {
       setDbError({ code: "DB_UNREACHABLE", message: "Could not load conservatory." });
     } finally {
